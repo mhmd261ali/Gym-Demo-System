@@ -60,7 +60,7 @@ router.get(
   '/',
   asyncHandler(async (req, res) => {
     const therapy = text(req.query.therapy, 80, 'Therapy');
-    if (therapy && !THERAPY_SET.has(therapy)) throw fail(400, 'Choose a therapy type.');
+    if (therapy && !THERAPY_SET.has(therapy)) throw fail(400, 'Choose a type.');
     const { rows } = await pool.query(
       `
       ${instrumentSelect}
@@ -90,7 +90,7 @@ router.post(
     const usedFor = text(req.body.usedFor, 2000, 'Used for');
     const therapyType = text(req.body.therapyType, 80, 'Therapy');
     const price = money(req.body.price, 'Price');
-    if (!therapyType || !THERAPY_SET.has(therapyType)) throw fail(400, 'Choose a therapy type.');
+    if (!therapyType || !THERAPY_SET.has(therapyType)) throw fail(400, 'Choose a type.');
     if (!name) throw fail(400, 'Name the instrument.');
     if (!usedFor) throw fail(400, 'Say what the instrument is used for.');
     if (price == null) throw fail(400, 'Enter the price.');

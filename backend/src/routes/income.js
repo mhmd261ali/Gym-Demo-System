@@ -1,14 +1,15 @@
 const express = require('express');
 
 const { pool } = require('../db');
-const { requireAuth, requireRole } = require('../auth');
+const { requireAuth } = require('../auth');
 const { asyncHandler, fail } = require('../http');
+const { THERAPIES, participantScope } = require('../care');
 
 const router = express.Router();
-router.use(requireAuth, requireRole('admin'));
+router.use(requireAuth);
 
 const MONTH = /^\d{4}-\d{2}$/;
-const TYPES = ['Private', 'Company', 'Islamic'];
+const TYPES = THERAPIES;
 
 function monthBounds(month) {
   const [year, part] = month.split('-').map(Number);
@@ -24,7 +25,11 @@ router.get(
   asyncHandler(async (req, res) => {
     const month = String(req.query.month || '').trim();
     if (!MONTH.test(month)) throw fail(400, 'Choose a month.');
+    const scope = await participantScope(req.user);
+    if (req.user.role !== 'admin' && scope.mode !== 'coach') throw fail(403, 'Your role cannot do that.');
     const { from, to } = monthBounds(month);
+    const params = [from, to];
+    const owned = scope.mode === 'coach' ? ` AND p.doctor_id = $${params.push(scope.coachId)}` : '';
     const { rows } = await pool.query(
       `
       SELECT
@@ -32,15 +37,8 @@ router.get(
         to_char(r.start_time, 'HH24:MI') AS "startTime",
         r.amount_paid::float8 AS amount,
         p.full_name AS "patientName",
-        COALESCE(p.patient_type, 'Private') AS "patientType",
-        COALESCE(
-          p.therapy_type,
-          doc.therapy_type,
-          CASE
-            WHEN r.reason IN ('Occupational therapy', 'Speech therapy', 'Physiotherapy') THEN r.reason
-            ELSE NULL
-          END
-        ) AS "therapyType"
+        COALESCE(p.patient_type, 'Monthly') AS "patientType",
+        COALESCE(p.therapy_type, 'Normal') AS "therapyType"
       FROM reservations r
       JOIN patients p ON p.id = r.patient_id
       LEFT JOIN users doc ON doc.id = r.doctor_id
@@ -48,13 +46,14 @@ router.get(
         AND r.scheduled_date <= $2::date
         AND r.status <> 'cancelled'
         AND r.amount_paid IS NOT NULL
+        ${owned}
       ORDER BY r.scheduled_date DESC, r.start_time, r.id
       `,
-      [from, to],
+      params,
     );
 
     const categories = TYPES.map((type) => {
-      const payments = rows.filter((row) => row.patientType === type);
+      const payments = rows.filter((row) => row.therapyType === type);
       const days = [];
       const seen = new Map();
       payments.forEach((row) => {
@@ -71,6 +70,7 @@ router.get(
           amount,
           startTime: row.startTime,
           therapyType: row.therapyType,
+          patientType: row.patientType,
         });
       });
       return {

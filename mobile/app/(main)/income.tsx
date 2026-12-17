@@ -7,6 +7,7 @@ import { Banner, PageTitle, TherapyPill, font, therapySurface } from '../../comp
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import {
+  PATIENT_TYPES,
   weekdayLabels,
   formatDay,
   formatMoney,
@@ -18,10 +19,10 @@ import {
   todayISO,
 } from '../../lib/format';
 import { useI18n } from '../../lib/i18n';
-import { canSeeIncome } from '../../lib/permissions';
+import { canSeeMemberIncome } from '../../lib/permissions';
 import type { IncomeMonth } from '../../lib/types';
 
-const CARD_ORDER = ['Company', 'Private', 'Islamic'] as const;
+const CARD_ORDER = PATIENT_TYPES;
 
 function dollars(value: number | null | undefined) {
   return latinRun(`$${formatMoney(value).replace(/\u2066|\u2069/g, '')}`);
@@ -31,8 +32,9 @@ type DaySession = {
   patientName: string;
   amount: number;
   startTime: string;
-  type: (typeof CARD_ORDER)[number];
+  type: string;
   therapyType?: string | null;
+  membership?: string | null;
 };
 
 function sessionsByDate(report: IncomeMonth | null) {
@@ -52,6 +54,7 @@ function sessionsByDate(report: IncomeMonth | null) {
           startTime: item.startTime,
           type: category.type,
           therapyType: item.therapyType,
+          membership: item.patientType,
         });
       });
     });
@@ -127,20 +130,21 @@ export default function IncomeScreen() {
     setTimeout(revealSessions, 120);
   }
 
-  if (!user || !canSeeIncome(user.role)) return <Redirect href="/bookings" />;
+  if (!user || !canSeeMemberIncome(user)) return <Redirect href="/bookings" />;
+  const ownBook = user.role !== 'admin';
 
   return (
     <Screen ref={screenRef}>
       <PageTitle
-        kicker="Admin"
+        kicker={ownBook ? 'Income' : 'Admin'}
         title="Income"
-        detail={loading ? t('Adding the month…') : t('Payments recorded in {month}.', { month: monthLabel(cursor.year, cursor.month) })}
+        detail={loading ? t('Adding the month…') : t(ownBook ? 'Payments from your members in {month}.' : 'Payments recorded in {month}.', { month: monthLabel(cursor.year, cursor.month) })}
       />
       {error ? <Banner tone="error">{error}</Banner> : null}
 
-      <View className="mb-6 flex-row" style={{ marginHorizontal: -6 }}>
+      <View className="mb-4 flex-row flex-wrap" style={{ marginHorizontal: -6 }}>
         {cards.map((card) => (
-          <View key={card.label} className="flex-1" style={{ paddingHorizontal: 6 }}>
+          <View key={card.label} style={{ flexGrow: 1, flexBasis: 150, paddingHorizontal: 6, marginBottom: 12 }}>
             <View className="rounded-2xl border border-line bg-card p-4">
               <Text style={font.medium} className="text-xs uppercase tracking-widest text-moss">
                 {t(card.label)}
@@ -248,7 +252,7 @@ export default function IncomeScreen() {
                   {session.patientName}
                 </Text>
                 <Text style={[font.sans, nameAlign]} className="mt-0.5 text-sm text-mute">
-                  {latinRun(session.startTime)} · {t(session.type)}
+                  {latinRun(session.startTime)} · {session.membership ? t(session.membership) : t(session.type)}
                 </Text>
               </View>
               <View className="items-end">

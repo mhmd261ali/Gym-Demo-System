@@ -1,43 +1,71 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 
 import { Screen } from '../../components/Screen';
-import { Timeline } from '../../components/Timeline';
-import { VisitCard } from '../../components/VisitCard';
-import { Banner, Chip, DateField, PageTitle, THERAPY_FALLBACK, THERAPY_TONE, font } from '../../components/ui';
+import { Timeline, type TimelineBlock } from '../../components/Timeline';
+import { Banner, Button, Chip, DateField, PageTitle, CLASS_TONE, THERAPY_FALLBACK, confirmAction, font, classTone } from '../../components/ui';
 import { api } from '../../lib/api';
-import { useI18n } from '../../lib/i18n';
-import { addDays, formatLong, todayISO } from '../../lib/format';
-import type { Reservation } from '../../lib/types';
+import { useAuth } from '../../lib/auth';
+import { addDays, addMinutes, formatLong, latinRun, todayISO } from '../../lib/format';
+import { plural, useI18n } from '../../lib/i18n';
+import type { Doctor, GymClass } from '../../lib/types';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CLASS_NAMES = ['Yoga', 'Aerobics', 'Zumba'] as const;
+const STARTS = ['07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '16:00', '17:00', '18:00'];
+const LENGTHS = [45, 60, 90];
 
-export default function BookingsScreen() {
-  const router = useRouter();
-  const { t, back, forward } = useI18n();
+function blockOf(item: GymClass): TimelineBlock {
+  return {
+    id: item.id,
+    startTime: item.startTime,
+    endTime: item.endTime,
+    title: item.name,
+    detail: item.trainerName,
+    tone: item.name,
+  };
+}
+
+export default function ClassesScreen() {
+  const { user } = useAuth();
+  const { t, back, forward, nameAlign } = useI18n();
   const today = todayISO();
   const [date, setDate] = useState(today);
-  const [visits, setVisits] = useState<Reservation[]>([]);
-  const [selected, setSelected] = useState<Reservation | null>(null);
-  const [hideCancelled, setHideCancelled] = useState(false);
+  const [classes, setClasses] = useState<GymClass[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [trainers, setTrainers] = useState<Doctor[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState<(typeof CLASS_NAMES)[number]>('Yoga');
+  const [start, setStart] = useState('09:00');
+  const [length, setLength] = useState(60);
+  const [trainerId, setTrainerId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
   const scroller = useRef<ScrollView>(null);
   const detailTop = useRef(0);
   const yesterday = addDays(today, -1);
   const tomorrow = addDays(today, 1);
   const isToday = date === today;
+  const mine = trainers.some((trainer) => trainer.id === user?.id);
+  const canSave = user ? user.role !== 'user' || mine : false;
+  const selected = classes.find((item) => item.id === selectedId) ?? null;
+  const canRemove = Boolean(user && selected && (user.role !== 'user' || selected.trainerId === user.id));
+
+  useEffect(() => {
+    api.doctors().then((data) => setTrainers(data.doctors)).catch(() => setError('Could not load the trainers.'));
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
     setLoading(true);
     try {
-      const data = await api.reservations({ date });
-      setVisits(data.reservations);
-      setSelected((current) => data.reservations.find((visit) => visit.id === current?.id) ?? null);
+      const data = await api.classes(date);
+      setClasses(data.classes);
+      setSelectedId((current) => (data.classes.some((item) => item.id === current) ? current : null));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not load that day.');
+      setError(reason instanceof Error ? reason.message : 'Could not load classes.');
     } finally {
       setLoading(false);
     }
@@ -49,34 +77,73 @@ export default function BookingsScreen() {
     }, [load]),
   );
 
-  const visible = hideCancelled ? visits.filter((visit) => visit.status !== 'cancelled') : visits;
-  const cancelled = visits.filter((visit) => visit.status === 'cancelled').length;
-
   function goTo(next: string) {
     if (!DATE.test(next) || next === date) return;
     setDate(next);
-    setSelected(null);
-    setVisits([]);
+    setSelectedId(null);
+    setClasses([]);
+    setAdding(false);
   }
 
-  function select(visit: Reservation) {
-    setSelected(visit);
+  function select(block: TimelineBlock) {
+    setSelectedId(block.id);
     requestAnimationFrame(() => {
       scroller.current?.scrollTo({ y: Math.max(detailTop.current - 16, 0), animated: true });
     });
   }
 
-  function changed(next: Reservation) {
-    setVisits((current) => current.map((visit) => (visit.id === next.id ? next : visit)));
-    setSelected(next);
+  async function save() {
+    const end = addMinutes(start, length);
+    if (!end) {
+      setError('That class runs past midnight.');
+      return;
+    }
+    const chosenTrainer = user?.role === 'user' ? user.id : trainerId;
+    if (!chosenTrainer) {
+      setError('Choose a trainer.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api.createClass({
+        name,
+        scheduledDate: date,
+        startTime: start,
+        endTime: end,
+        trainerId: chosenTrainer,
+      });
+      setClasses((current) => [...current, result.class].sort((left, right) => left.startTime.localeCompare(right.startTime)));
+      setSelectedId(result.class.id);
+      setAdding(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not save the class.');
+    } finally {
+      setBusy(false);
+    }
   }
+
+  async function remove(item: GymClass) {
+    const ok = await confirmAction('Remove this class?', `${item.name} · ${item.trainerName}`);
+    if (!ok) return;
+    setError(null);
+    try {
+      await api.deleteClass(item.id);
+      setClasses((current) => current.filter((row) => row.id !== item.id));
+      setSelectedId(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not remove the class.');
+    }
+  }
+
+  const tone = classTone(selected?.name);
 
   return (
     <Screen ref={scroller}>
       <PageTitle
-        kicker="Bookings"
+        kicker="Classes"
         title={formatLong(date)}
-        detail={loading ? t('Opening the book…') : cancelled ? t('{count} on the timeline · {cancelled} cancelled', { count: visible.length, cancelled }) : t('{count} on the timeline', { count: visible.length })}
+        detail={loading ? t('Opening the day…') : plural(classes.length, '1 class', '{n} classes')}
       />
       {error ? <Banner tone="error">{error}</Banner> : null}
       <View className="mb-4 flex-row flex-wrap">
@@ -109,36 +176,92 @@ export default function BookingsScreen() {
           </Text>
         </Pressable>
       </View>
-      <View className="mb-5 flex-row flex-wrap">
-        <Pressable accessibilityRole="button" onPress={() => setHideCancelled((value) => !value)} className="mb-2 me-3 rounded-full border border-line bg-card px-3 py-2">
-          <Text style={font.medium} className="text-sm text-ink">
-            {hideCancelled ? t('Show cancelled') : t('Hide cancelled')}
-          </Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/reserve')} className="mb-2 rounded-full bg-clay px-3 py-2">
+      {canSave ? (
+        <Pressable accessibilityRole="button" onPress={() => setAdding((open) => !open)} className="mb-5 self-start rounded-full bg-clay px-3 py-2">
           <Text style={font.medium} className="text-sm text-card">
-            {t('Book a visit')}
+            {adding ? t('Close') : t('Add a class')}
           </Text>
         </Pressable>
-      </View>
-      <Timeline key={date} visits={visible} selectedId={selected?.id ?? null} isToday={isToday} onSelect={select} />
-      {visible.length === 0 && !loading ? (
+      ) : null}
+      {adding ? (
+        <View className="mb-5 rounded-2xl border border-line bg-card p-4">
+          <Text style={font.medium} className="mb-2 text-xs uppercase tracking-widest text-moss">
+            {t('Class')}
+          </Text>
+          <View className="flex-row flex-wrap">
+            {CLASS_NAMES.map((item) => (
+              <Chip key={item} label={item} active={name === item} onPress={() => setName(item)} />
+            ))}
+          </View>
+          {user && user.role !== 'user' ? (
+            <>
+              <Text style={font.medium} className="mb-2 mt-2 text-xs uppercase tracking-widest text-moss">
+                {t('Trainer')}
+              </Text>
+              <View className="flex-row flex-wrap">
+                {trainers.map((trainer) => (
+                  <Chip key={trainer.id} label={trainer.name} raw active={trainerId === trainer.id} onPress={() => setTrainerId(trainer.id)} />
+                ))}
+              </View>
+            </>
+          ) : null}
+          <Text style={font.medium} className="mb-2 mt-2 text-xs uppercase tracking-widest text-moss">
+            {t('Start')}
+          </Text>
+          <View className="flex-row flex-wrap">
+            {STARTS.map((time) => (
+              <Chip key={time} label={time} active={start === time} onPress={() => setStart(time)} />
+            ))}
+          </View>
+          <Text style={font.medium} className="mb-2 mt-2 text-xs uppercase tracking-widest text-moss">
+            {t('Length')}
+          </Text>
+          <View className="flex-row flex-wrap">
+            {LENGTHS.map((minutes) => (
+              <Chip key={minutes} label={`${minutes} min`} active={length === minutes} onPress={() => setLength(minutes)} />
+            ))}
+          </View>
+          <Button label={busy ? 'Saving…' : 'Save class'} disabled={busy} onPress={() => void save()} />
+        </View>
+      ) : null}
+      <Timeline key={date} blocks={classes.map(blockOf)} selectedId={selectedId} isToday={isToday} onSelect={select} />
+      {classes.length === 0 && !loading ? (
         <Text style={font.sans} className="mt-3 text-base text-mute">
-          {t("This day's book is clear.")}
+          {t('No classes on this day.')}
         </Text>
       ) : null}
       <View className="mt-4 flex-row flex-wrap">
-        {Object.values(THERAPY_TONE).map((tone) => (
-          <Legend key={tone.label} swatch={tone.bg} mark={tone.line} label={tone.label} />
+        {Object.values(CLASS_TONE).map((item) => (
+          <Legend key={item.label} swatch={item.bg} mark={item.line} label={item.label} />
         ))}
         <Legend swatch={THERAPY_FALLBACK.bg} mark={THERAPY_FALLBACK.line} label={THERAPY_FALLBACK.label} />
       </View>
       <View className="mt-6" onLayout={(event) => { detailTop.current = event.nativeEvent.layout.y; }}>
         {selected ? (
-          <VisitCard visit={selected} onChanged={changed} />
+          <View className="rounded-2xl border border-line bg-card p-4" style={{ borderStartWidth: 4, borderStartColor: tone.line }}>
+            <Text style={font.medium} className="text-xs uppercase tracking-widest text-moss">
+              {t('Class')}
+            </Text>
+            <Text style={font.display} className="mt-1 text-3xl text-ink">
+              {t(selected.name)}
+            </Text>
+            <Text style={[font.sans, nameAlign]} className="mt-2 text-base text-ink">
+              {selected.trainerName}
+            </Text>
+            <Text style={font.sans} className="mt-1 text-base text-mute">
+              {latinRun(`${selected.startTime}–${selected.endTime}`)}
+            </Text>
+            {canRemove ? (
+              <Pressable accessibilityRole="button" onPress={() => void remove(selected)} className="mt-4 self-start">
+                <Text style={font.medium} className="text-sm text-moss">
+                  {t('Remove')}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : (
           <Text style={font.sans} className="text-base leading-6 text-mute">
-            {t('Select a visit on the timeline to see the patient, the reason, and the note.')}
+            {t('Select a class on the timeline to see the trainer and the time.')}
           </Text>
         )}
       </View>

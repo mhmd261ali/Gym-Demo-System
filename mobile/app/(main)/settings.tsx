@@ -31,9 +31,9 @@ function working(reminder: Reminder) {
 
 function summary(reminder: Reminder) {
   if (reminder.mode === 'tomorrow') {
-    return translate('At {time}, every patient with a session tomorrow gets a WhatsApp message.', { time: formatClock(reminder.reminderTime) });
+    return translate('At {time}, every member with a session tomorrow gets a WhatsApp message.', { time: formatClock(reminder.reminderTime) });
   }
-  return translate('A patient is reminded {lead} the session starts.', { lead: translate(lead(reminder.reminderHours)) });
+  return translate('A member is reminded {lead} the session starts.', { lead: translate(lead(reminder.reminderHours)) });
 }
 
 const EMPTY: Reminder = { mode: 'before', reminderHours: 24, reminderTime: '18:00' };
@@ -89,7 +89,7 @@ export default function SettingsScreen() {
       setTherapyName('');
       setTherapyMessage(t('Added {name}.', { name: data.therapy.name }));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not add that therapy.');
+      setError(reason instanceof Error ? reason.message : 'Could not add that type.');
     } finally {
       setTherapyBusy(false);
     }
@@ -115,7 +115,7 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <PageTitle kicker="Settings" title="Clinic settings" detail="Reminders, and the therapies a staff member can be assigned." />
+      <PageTitle kicker="Settings" title="Gym settings" detail="Reminders, and the types a coach can be assigned." />
       <Text style={[font.display, nameAlign]} className="mb-4 text-2xl text-ink">
         {t('WhatsApp reminders')}
       </Text>
@@ -142,7 +142,7 @@ export default function SettingsScreen() {
       {draft.mode === 'before' ? (
         <>
           <Text style={font.sans} className="mb-4 text-base leading-6 text-mute">
-            {t('Choose how many hours before the session the WhatsApp message goes to that patient.')}
+            {t('Choose how many hours before the session the WhatsApp message goes to that member.')}
           </Text>
           <View className="flex-row flex-wrap">
             {choices.map((hours) => (
@@ -158,7 +158,7 @@ export default function SettingsScreen() {
       ) : (
         <>
           <Text style={font.sans} className="mb-4 text-base leading-6 text-mute">
-            {t('Choose the time of day. At that time, every patient who has a session tomorrow gets a WhatsApp message.')}
+            {t('Choose the time of day. At that time, every member who has a session tomorrow gets a WhatsApp message.')}
           </Text>
           <View className="flex-row flex-wrap">
             {times.map((time) => (
@@ -174,16 +174,16 @@ export default function SettingsScreen() {
       )}
       <Button label={busy ? 'Saving…' : 'Save reminder'} disabled={busy || unchanged} onPress={() => void save()} />
       <Text style={font.display} className="mb-2 mt-10 text-2xl text-ink">
-        {t('Therapies')}
+        {t('Types')}
       </Text>
       <Text style={font.sans} className="mb-4 text-base leading-6 text-mute">
-        {t('Add a therapy here, then assign it when you add or edit a staff account.')}
+        {t('Add a type here, then assign it when you add or edit a coach.')}
       </Text>
       {therapyMessage ? <Banner tone="ok">{therapyMessage}</Banner> : null}
       <View className="mb-4 rounded-2xl border border-line bg-card px-4 py-4">
         {therapies.length === 0 ? (
           <Text style={font.sans} className="text-base text-mute">
-            {t('No therapies yet.')}
+            {t('No types yet.')}
           </Text>
         ) : (
           therapies.map((item) => (
@@ -193,9 +193,9 @@ export default function SettingsScreen() {
           ))
         )}
       </View>
-      <Field label="New therapy" value={therapyName} onChangeText={setTherapyName} placeholder="Nutrition" autoCapitalize="words" />
+      <Field label="New type" value={therapyName} onChangeText={setTherapyName} placeholder="Kickboxing" autoCapitalize="words" />
       <Button
-        label={therapyBusy ? 'Adding…' : 'Add therapy'}
+        label={therapyBusy ? 'Adding…' : 'Add type'}
         disabled={therapyBusy || therapyName.trim() === ''}
         onPress={() => void addTherapy()}
       />

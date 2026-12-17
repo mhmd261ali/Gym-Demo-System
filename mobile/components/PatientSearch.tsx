@@ -125,16 +125,16 @@ export function PatientSearch({
     <View className="mb-2" style={fillList ? { flex: 1, minHeight: 0 } : undefined}>
       {scrolling ? null : (
         <View className="mb-3 flex-row items-center justify-between">
-          <PageArrow label={t('Previous patients')} glyph={back} disabled={current === 0} onPress={() => setPage(current - 1)} />
+          <PageArrow label={t('Previous members')} glyph={back} disabled={current === 0} onPress={() => setPage(current - 1)} />
           <Text style={font.medium} className="text-sm text-mute">
             {results.length === 0
               ? t('No patients')
               : `${latinRun(`${current * PAGE + 1}–${current * PAGE + visible.length}`)} ${t('of')} ${latinRun(results.length)}`}
           </Text>
-          <PageArrow label={t('Next patients')} glyph={forward} disabled={current >= pages - 1} onPress={() => setPage(current + 1)} />
+          <PageArrow label={t('Next members')} glyph={forward} disabled={current >= pages - 1} onPress={() => setPage(current + 1)} />
         </View>
       )}
-      <Field label="Find a patient" value={query} onChangeText={setQuery} placeholder="Name or phone" autoCapitalize="words" />
+      <Field label="Find a member" value={query} onChangeText={setQuery} placeholder="Name or phone" autoCapitalize="words" />
       {error ? <Banner tone="error">{error}</Banner> : null}
       {scrolling ? (
         <ScrollView

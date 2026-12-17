@@ -40,7 +40,7 @@ export default function ReserveScreen() {
       return;
     }
     if (!/^\d{2}:\d{2}$/.test(startTime) || !end) {
-      setError('Use a start time like 09:30, and keep the visit inside the same day.');
+      setError('Use a start time like 09:30, and keep the session inside the same day.');
       return;
     }
     if (!/^\d+$/.test(duration.trim()) || minutes < 1) {
@@ -48,13 +48,13 @@ export default function ReserveScreen() {
       return;
     }
     if (!patient) {
-      setError('Choose a registered patient.');
+      setError('Choose a member.');
       return;
     }
     const reason = patient.therapyType ?? '';
     const doctorId = patient.doctorId ?? null;
     if (PATIENT_TYPES.includes(reason) && !doctorId) {
-      setError('This patient has no doctor on file.');
+      setError('This member has no trainer on file.');
       return;
     }
     setBusy(true);
@@ -84,7 +84,7 @@ export default function ReserveScreen() {
       setPatient(null);
       setNotes('');
     } catch (reasonError) {
-      setError(reasonError instanceof Error ? reasonError.message : 'Could not book the visit.');
+      setError(reasonError instanceof Error ? reasonError.message : 'Could not book the session.');
     } finally {
       setBusy(false);
     }
@@ -136,7 +136,7 @@ export default function ReserveScreen() {
       </View>
       <View className="mb-4">
         <Text style={font.medium} className="mb-1 text-xs uppercase tracking-widest text-moss">
-          {t('Reason')}
+          {t('Type')}
         </Text>
         <Text style={font.sans} className="text-base text-ink">
           {patient?.therapyType ? t(patient.therapyType) : t('Not on file')}
@@ -144,17 +144,17 @@ export default function ReserveScreen() {
       </View>
       <View className="mb-4">
         <Text style={font.medium} className="mb-1 text-xs uppercase tracking-widest text-moss">
-          {t('Doctor')}
+          {t('Trainer')}
         </Text>
         <Text style={[font.sans, nameAlign]} className="text-base text-ink">
           {patient?.doctorName || t('Not on file')}
         </Text>
       </View>
-      <Field label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Anything the desk should know" />
-      <Button label={busy ? 'Booking…' : 'Book the visit'} disabled={busy} onPress={() => void submit()} />
+      <Field label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Anything the floor should know" />
+      <Button label={busy ? 'Booking…' : 'Book the session'} disabled={busy} onPress={() => void submit()} />
       {user && !canEdit(user.role) ? (
         <Text style={font.sans} className="mt-3 text-sm leading-5 text-mute">
-          {t('You can book the visit. A sub-admin or admin changes the status afterward.')}
+          {t('You can book the session. A sub-admin or admin changes the status afterward.')}
         </Text>
       ) : null}
     </View>
@@ -162,7 +162,7 @@ export default function ReserveScreen() {
 
   return (
     <Screen>
-      <PageTitle kicker="Book" title="Add a reservation" detail="Choose a patient first. The visit details open after that." />
+      <PageTitle kicker="Book" title="Add a session" detail="Choose a member first. The session details open after that." />
       {message ? <Banner tone="ok">{message}</Banner> : null}
       {error ? <Banner tone="error">{error}</Banner> : null}
       {patient && wide ? (

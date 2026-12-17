@@ -23,3 +23,8 @@ export function canManageSettings(role: Role) {
 export function canSeeIncome(role: Role) {
   return role === 'admin';
 }
+
+export function canSeeMemberIncome(user: { role: Role; therapyType?: string | null } | null) {
+  if (!user) return false;
+  return user.role === 'admin' || Boolean(user.therapyType);
+}

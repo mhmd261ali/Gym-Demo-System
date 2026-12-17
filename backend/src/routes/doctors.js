@@ -12,7 +12,7 @@ router.get(
   '/',
   asyncHandler(async (req, res) => {
     const therapy = typeof req.query.therapy === 'string' ? req.query.therapy.trim() : '';
-    if (therapy && !THERAPY_SET.has(therapy)) throw fail(400, 'Choose a therapy type.');
+    if (therapy && !THERAPY_SET.has(therapy)) throw fail(400, 'Choose a type.');
     const params = [];
     let where = 'WHERE therapy_type IS NOT NULL';
     if (therapy) {

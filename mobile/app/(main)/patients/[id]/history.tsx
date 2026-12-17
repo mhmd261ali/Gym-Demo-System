@@ -50,7 +50,7 @@ export default function PatientHistoryScreen() {
     <Screen>
       <Pressable accessibilityRole="button" onPress={() => router.push(`/patients/${patientId}`)} className="mb-4 self-start">
         <Text style={font.medium} className="text-sm text-moss">
-          {t('Back to patient')}
+          {t('Back to member')}
         </Text>
       </Pressable>
       {loading ? (

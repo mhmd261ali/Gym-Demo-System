@@ -5,6 +5,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen } from '../../../components/Screen';
 import { Banner, Chip, DateField, Field, FilterIcon, PageTitle, TherapyPill, font, therapySurface } from '../../../components/ui';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../lib/auth';
 import { plural, useI18n } from '../../../lib/i18n';
 import { GENDERS, PATIENT_TYPES, PAYER_TYPES, WIDE, addDays, hasSessionQuota, sessionQuotaLabel, todayISO } from '../../../lib/format';
 import type { Patient } from '../../../lib/types';
@@ -25,7 +26,9 @@ function nextSessionDate(patient: Patient) {
 
 export default function PatientsScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { t, nameAlign } = useI18n();
+  const canAdd = Boolean(user && (user.role === 'admin' || user.role === 'sub-admin' || user.therapyType));
   const { width } = useWindowDimensions();
   const wide = width >= WIDE;
   const [query, setQuery] = useState('');
@@ -46,7 +49,7 @@ export default function PatientsScreen() {
       const data = await api.patients(query, today);
       setPatients(data.patients);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not load patients.');
+      setError(reason instanceof Error ? reason.message : 'Could not load members.');
     }
   }, [query, today]);
 
@@ -59,7 +62,7 @@ export default function PatientsScreen() {
 
   const visible = useMemo(() => {
     const filtered = patients.filter((patient) => {
-      const typeMatch = type === 'All' || (patient.reasons ?? []).some((reason) => reason.toLowerCase() === type.toLowerCase());
+      const typeMatch = type === 'All' || patient.therapyType === type;
       const payerMatch = payer === 'All' || patient.patientType === payer;
       const genderMatch = gender === 'All' || patient.gender === gender;
       const chosenDate = DATE.test(nextDate) ? nextDate : '';
@@ -81,7 +84,7 @@ export default function PatientsScreen() {
       <Field label="Search" value={query} onChangeText={setQuery} placeholder="Name or phone" autoCapitalize="words" />
       {visible.length === 0 ? (
         <Text style={font.sans} className="text-base text-mute">
-          No patients match these filters.
+          No members match these filters.
         </Text>
       ) : (
         visible.map((patient) => (
@@ -102,7 +105,7 @@ export default function PatientsScreen() {
                     patient.sessionCount,
                     hasSessionQuota(patient.patientType) ? patient.sessionsAllotted : null,
                   )}
-                  {patient.patientType ? ` · ${patient.patientType}` : ''}
+                  {patient.patientType ? ` · ${t(patient.patientType)}` : ''}
                   {patient.gender ? ` · ${patient.gender}` : ''}
                   {patient.nextVisit ? ` · Next ${patient.nextVisit}` : ''}
                 </Text>
@@ -118,7 +121,7 @@ export default function PatientsScreen() {
   const filters = (
     <View className={`rounded-2xl border border-line bg-card p-4 ${wide ? 'w-80' : 'mb-6'}`}>
       <Text style={font.medium} className="mb-2 text-xs uppercase tracking-widest text-moss">
-        Type
+        {t('Type')}
       </Text>
       <View className="flex-row flex-wrap">
         <Chip label="All" active={type === 'All'} onPress={() => setType('All')} />
@@ -127,7 +130,7 @@ export default function PatientsScreen() {
         ))}
       </View>
       <Text style={font.medium} className="mb-2 mt-3 text-xs uppercase tracking-widest text-moss">
-        {t('Patient type')}
+        {t('Membership')}
       </Text>
       <View className="flex-row flex-wrap">
         <Chip label="All" active={payer === 'All'} onPress={() => setPayer('All')} />
@@ -170,20 +173,22 @@ export default function PatientsScreen() {
         <View className="me-4 flex-1">
           <PageTitle
             kicker="Overview"
-            title="Patients"
-            detail={plural(visible.length, '1 patient', '{n} patients')}
+            title="Members"
+            detail={plural(visible.length, '1 member', '{n} members')}
           />
         </View>
         <View className="mt-1 items-end">
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/patients/new')}
-            className="rounded-full bg-clay px-3 py-2"
-          >
-            <Text style={font.medium} className="text-sm text-card">
-              {t('Add patient')}
-            </Text>
-          </Pressable>
+          {canAdd ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/patients/new')}
+              className="rounded-full bg-clay px-3 py-2"
+            >
+              <Text style={font.medium} className="text-sm text-card">
+                {t('Add member')}
+              </Text>
+            </Pressable>
+          ) : null}
           {wide ? null : (
             <Pressable
               accessibilityRole="button"

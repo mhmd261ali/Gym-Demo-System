@@ -28,7 +28,7 @@ export type Patient = {
   doctorId?: number | null;
   doctorName?: string | null;
   createdAt?: string;
-  patientType?: 'Private' | 'Company' | 'Islamic' | null;
+  patientType?: 'Monthly' | 'Corporate' | 'Class pack' | null;
   sessionsAllotted?: number | null;
   sessionCount?: number;
   nextVisit?: string | null;
@@ -51,7 +51,7 @@ export type Reservation = {
   status: VisitStatus;
   notes: string | null;
   amountPaid?: number | null;
-  patientType?: 'Private' | 'Company' | 'Islamic' | null;
+  patientType?: 'Monthly' | 'Corporate' | 'Class pack' | null;
   therapyType?: string | null;
   createdByName: string | null;
 };
@@ -59,11 +59,11 @@ export type Reservation = {
 export type IncomeDay = {
   date: string;
   total: number;
-  paid: { patientName: string; amount: number; startTime: string; therapyType?: string | null }[];
+  paid: { patientName: string; amount: number; startTime: string; therapyType?: string | null; patientType?: string | null }[];
 };
 
 export type IncomeCategory = {
-  type: 'Private' | 'Company' | 'Islamic';
+  type: string;
   total: number;
   days: IncomeDay[];
 };
@@ -156,6 +156,16 @@ export type Instrument = {
   hasImage: boolean;
   addedByName: string | null;
   createdAt: string;
+};
+
+export type GymClass = {
+  id: number;
+  name: string;
+  trainerId: number;
+  trainerName: string;
+  scheduledDate: string;
+  startTime: string;
+  endTime: string;
 };
 
 export type PickedFile = {

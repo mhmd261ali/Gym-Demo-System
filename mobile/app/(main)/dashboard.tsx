@@ -280,9 +280,9 @@ export default function DashboardScreen() {
       iconColor: '#2eb5c0',
     },
     {
-      label: 'Patients',
+      label: 'Members',
       value: String(patients.length),
-      hint: t('{n} with visits', { n: withVisits }),
+      hint: t('{n} with sessions', { n: withVisits }),
       hintColor: '#e07a6a',
       tint: '#eef8ee',
       icon: 'people' as const,
@@ -311,9 +311,9 @@ export default function DashboardScreen() {
         ]
       : [
           {
-            label: 'Therapists',
+            label: 'Trainers',
             value: String(therapists.length),
-            hint: 'On the desk',
+            hint: 'On the floor',
             hintColor: '#0f5c5e',
             tint: '#e7f3f4',
             icon: 'users' as const,
@@ -366,7 +366,7 @@ export default function DashboardScreen() {
         <View className={wide ? 'me-4 flex-1' : 'mb-4'} style={PANEL}>
           <View className="px-5 pb-2 pt-5">
             <Text style={font.semibold} className="text-lg text-ink">
-              {t('Therapies')}
+              {t('Types')}
             </Text>
           </View>
           {wide ? (
@@ -493,19 +493,6 @@ export default function DashboardScreen() {
               </View>
             </View>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/reserve')}
-            className="m-5 mt-0 overflow-hidden rounded-2xl px-5 py-4"
-            style={{ backgroundColor: '#0f5c5e' }}
-          >
-            <Text style={font.display} className="text-2xl text-card">
-              {t('Book the next visit')}
-            </Text>
-            <Text style={font.sans} className="mt-1 text-sm text-sand">
-              {t('Open the booking desk')}
-            </Text>
-          </Pressable>
         </View>
       </View>
 
@@ -513,12 +500,12 @@ export default function DashboardScreen() {
         <View className={wide ? 'me-4 flex-1' : 'mb-4'} style={PANEL}>
           <View className="px-5 pb-2 pt-5">
             <Text style={font.semibold} className="text-lg text-ink">
-              {t('Therapists')}
+              {t('Trainers')}
             </Text>
           </View>
           {therapists.length === 0 ? (
             <Text style={font.sans} className="px-5 pb-5 text-sm text-mute">
-              {t('No therapists on the desk yet.')}
+              {t('No trainers on the floor yet.')}
             </Text>
           ) : (
             therapists.map((person) => {
@@ -553,7 +540,7 @@ export default function DashboardScreen() {
         <View className={wide ? 'flex-1' : ''} style={PANEL}>
           <View className="flex-row items-center justify-between px-5 pb-2 pt-5">
             <Text style={font.semibold} className="text-lg text-ink">
-              {t('Patients')}
+              {t('Members')}
             </Text>
             <Pressable accessibilityRole="button" onPress={() => router.push('/patients')}>
               <Text style={font.medium} className="text-sm text-moss">
@@ -563,7 +550,7 @@ export default function DashboardScreen() {
           </View>
           {topPatients.length === 0 ? (
             <Text style={font.sans} className="px-5 pb-5 text-sm text-mute">
-              {t('No patients on file.')}
+              {t('No members on file.')}
             </Text>
           ) : (
             topPatients.map((person) => {

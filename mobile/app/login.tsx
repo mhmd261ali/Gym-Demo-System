@@ -11,9 +11,9 @@ import { WIDE } from '../lib/format';
 import type { Role } from '../lib/types';
 
 const DEMOS: { role: Role; name: string; email: string; password: string; note: string }[] = [
-  { role: 'admin', name: 'Amina Farid', email: 'admin@halden.clinic', password: 'admin123', note: 'Full desk, staff, and deleting records' },
-  { role: 'sub-admin', name: 'Noah Keller', email: 'subadmin@halden.clinic', password: 'subadmin123', note: 'Book, edit, and add documents' },
-  { role: 'user', name: 'Sara Idris', email: 'user@halden.clinic', password: 'user123', note: 'See the day and book a visit' },
+  { role: 'admin', name: 'Amina Farid', email: 'admin@halden.gym', password: 'admin123', note: 'Full gym, staff, and deleting records' },
+  { role: 'sub-admin', name: 'Noah Keller', email: 'subadmin@halden.gym', password: 'subadmin123', note: 'Edit members and the floor' },
+  { role: 'user', name: 'Sara Idris', email: 'user@halden.gym', password: 'user123', note: 'See the day and the class schedule' },
 ];
 
 export default function LoginScreen() {
@@ -51,10 +51,10 @@ export default function LoginScreen() {
         {t('Sign in')}
       </Text>
       <Text style={font.display} className="mt-2 text-4xl text-ink">
-        {t('Open the desk')}
+        {t('Open the gym')}
       </Text>
       <Text style={font.sans} className="mb-6 mt-2 text-base leading-6 text-mute">
-        {t('The same book on Windows, iPhone, and Android.')}
+        {t('Members, classes, and the floor, on Windows, iPhone, and Android.')}
       </Text>
       {error ? <Banner tone="error">{error}</Banner> : null}
       <Text style={font.medium} className="mb-1.5 text-xs uppercase tracking-widest text-moss">
@@ -66,7 +66,7 @@ export default function LoginScreen() {
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
-        placeholder="you@halden.clinic"
+        placeholder="you@halden.gym"
         placeholderTextColor="#7a9495"
         className="mb-4 rounded-xl border border-line bg-card px-3 py-3 text-base text-ink"
         style={font.sans}
@@ -93,7 +93,7 @@ export default function LoginScreen() {
         style={{ opacity: busy ? 0.6 : 1 }}
       >
         <Text style={font.semibold} className="text-base text-card">
-          {busy ? t('Checking…') : t('Enter the desk')}
+          {busy ? t('Checking…') : t('Enter the gym')}
         </Text>
       </Pressable>
       <Text style={font.sans} className="mb-3 mt-8 text-xs uppercase tracking-widest text-mute">
@@ -136,20 +136,20 @@ export default function LoginScreen() {
       <View className={wide ? 'w-[46%] justify-between bg-pine px-12 py-16' : 'bg-pine px-6 py-8'} style={wide ? { paddingTop: Math.max(insets.top, 48) } : undefined}>
         <View>
           <Text style={font.medium} className="text-xs uppercase tracking-widest text-sand">
-            {t('Sekretariat')}
+            {t('Halden')}
           </Text>
           <Text style={font.display} className={`text-card ${wide ? 'mt-4 text-6xl' : 'mt-2 text-4xl'}`}>
-            {t('Sekretariat')}
+            {t('Halden')}
           </Text>
           <Text style={font.sans} className="mt-3 max-w-sm text-base leading-6 text-sand">
-            {t('Today’s book, the month, and the sessions for each patient.')}
+            {t('Today’s classes, the month, and the members on the floor.')}
           </Text>
         </View>
         {wide ? (
           <View>
-            <RoleLine role="Admin" text="Runs the desk, including staff accounts." />
-            <RoleLine role="Sub-admin" text="Books, edits, and files documents." />
-            <RoleLine role="User" text="Reads the day and books a visit." />
+            <RoleLine role="Admin" text="Runs the gym, including staff accounts." />
+            <RoleLine role="Sub-admin" text="Edits members and the floor." />
+            <RoleLine role="User" text="Reads the day and the class schedule." />
           </View>
         ) : null}
       </View>

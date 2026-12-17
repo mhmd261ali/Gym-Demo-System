@@ -1,7 +1,7 @@
 const { pool } = require('./db');
 const { fail } = require('./http');
 
-const THERAPIES = ['Occupational therapy', 'Speech therapy', 'Physiotherapy'];
+const THERAPIES = ['Normal', 'Private coaching', 'Muay Thai', 'Boxing', 'Karate'];
 const THERAPY_SET = new Set(THERAPIES);
 
 function therapyOf(value) {
@@ -11,17 +11,17 @@ function therapyOf(value) {
 
 async function doctorFor(doctorId, therapyType) {
   const id = doctorId == null || doctorId === '' ? null : Number(doctorId);
-  if (id != null && !Number.isInteger(id)) throw fail(400, 'Choose a doctor.');
-  if (therapyType && !THERAPY_SET.has(therapyType)) throw fail(400, 'Choose a therapy type.');
+  if (id != null && !Number.isInteger(id)) throw fail(400, 'Choose a trainer.');
+  if (therapyType && !THERAPY_SET.has(therapyType)) throw fail(400, 'Choose a type.');
   if (!id) return { doctorId: null, doctorName: null };
   const { rows } = await pool.query(
     'SELECT id, name, therapy_type AS "therapyType" FROM users WHERE id = $1 AND therapy_type IS NOT NULL',
     [id],
   );
   const doctor = rows[0];
-  if (!doctor) throw fail(400, 'Choose a doctor.');
+  if (!doctor) throw fail(400, 'Choose a trainer.');
   if (therapyType && doctor.therapyType !== therapyType) {
-    throw fail(400, 'That doctor does not follow this therapy.');
+    throw fail(400, 'That trainer does not coach this type.');
   }
   return { doctorId: doctor.id, doctorName: doctor.name };
 }
@@ -38,4 +38,20 @@ async function resolveTherapy(value) {
   return rows[0]?.name ?? null;
 }
 
-module.exports = { THERAPIES, THERAPY_SET, therapyOf, doctorFor, listTherapies, resolveTherapy };
+async function participantScope(user) {
+  if (!user) return { mode: 'none', coachId: null };
+  if (user.role === 'admin') return { mode: 'all', coachId: null };
+  const { rows } = await pool.query('SELECT therapy_type FROM users WHERE id = $1', [user.id]);
+  if (rows[0]?.therapy_type) return { mode: 'coach', coachId: Number(user.id) };
+  if (user.role === 'sub-admin') return { mode: 'all', coachId: null };
+  return { mode: 'none', coachId: null };
+}
+
+function ownedBy(scope, column, params) {
+  if (scope.mode === 'all') return '';
+  if (scope.mode !== 'coach') return ' AND FALSE';
+  params.push(scope.coachId);
+  return ` AND ${column} = $${params.length}`;
+}
+
+module.exports = { THERAPIES, THERAPY_SET, therapyOf, doctorFor, listTherapies, resolveTherapy, participantScope, ownedBy };

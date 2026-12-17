@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { DashboardReport, Doctor, DocumentRow, IncomeMonth, Instrument, OutcomeCategoryKey, OutcomeMonth, Patient, PickedFile, Reservation, User, VisitStatus } from './types';
+import type { DashboardReport, Doctor, DocumentRow, GymClass, IncomeMonth, Instrument, OutcomeCategoryKey, OutcomeMonth, Patient, PickedFile, Reservation, User, VisitStatus } from './types';
 
 const TOKEN_KEY = 'halden.token';
 
@@ -41,7 +41,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   try {
     response = await fetch(`${serverUrl()}${path}`, { ...options, headers });
   } catch {
-    throw new Error(`Cannot reach the clinic server at ${serverUrl()}.`);
+    throw new Error(`Cannot reach the gym server at ${serverUrl()}.`);
   }
 
   const raw = await response.text();
@@ -174,6 +174,16 @@ export const api = {
   },
   deleteDocument(id: number) {
     return request<{ ok: true }>(`/api/documents/${id}`, { method: 'DELETE' });
+  },
+  classes(date: string) {
+    const params = new URLSearchParams({ date });
+    return request<{ classes: GymClass[] }>(`/api/classes?${params.toString()}`);
+  },
+  createClass(body: { name: string; scheduledDate: string; startTime: string; endTime: string; trainerId?: number }) {
+    return request<{ class: GymClass }>('/api/classes', { method: 'POST', body: JSON.stringify(body) });
+  },
+  deleteClass(id: number) {
+    return request<{ ok: true }>(`/api/classes/${id}`, { method: 'DELETE' });
   },
   doctors(therapy?: string) {
     const params = new URLSearchParams();

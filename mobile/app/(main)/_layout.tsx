@@ -34,16 +34,15 @@ export default function MainLayout() {
       api.reservations({ pending: true }).then((data) => {
         if (active) publishPendingCount(data.reservations.length);
       }).catch(() => {});
-      api.reservations({ date: todayISO() }).then((data) => {
+      api.classes(todayISO()).then((data) => {
         if (!active) return;
         const now = new Date();
         const minute = now.getHours() * 60 + now.getMinutes();
-        const anyUser = user.role === 'admin';
+        const anyClass = user.role !== 'user';
         setSessionNow(
-          data.reservations.some((visit) => {
-            if (visit.status === 'cancelled') return false;
-            if (!anyUser && visit.doctorId !== user.id) return false;
-            return minutesOf(visit.startTime) <= minute && minutesOf(visit.endTime) > minute;
+          data.classes.some((item) => {
+            if (!anyClass && item.trainerId !== user.id) return false;
+            return minutesOf(item.startTime) <= minute && minutesOf(item.endTime) > minute;
           }),
         );
       }).catch(() => {});

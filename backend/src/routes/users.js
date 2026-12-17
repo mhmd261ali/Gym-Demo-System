@@ -52,7 +52,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const account = accountInput(req.body, true);
     account.therapyType = await resolveTherapy(account.therapyType);
-    if (account.therapyType == null && text(req.body.therapyType, 80, 'Therapy')) throw fail(400, 'Choose a therapy type.');
+    if (account.therapyType == null && text(req.body.therapyType, 80, 'Program')) throw fail(400, 'Choose a type.');
     const { rows } = await pool.query(
       `
       INSERT INTO users (name, email, password_hash, role, phone, therapy_type)
@@ -70,7 +70,7 @@ router.patch(
   asyncHandler(async (req, res) => {
     const account = accountInput(req.body, false);
     account.therapyType = await resolveTherapy(account.therapyType);
-    if (account.therapyType == null && text(req.body.therapyType, 80, 'Therapy')) throw fail(400, 'Choose a therapy type.');
+    if (account.therapyType == null && text(req.body.therapyType, 80, 'Program')) throw fail(400, 'Choose a type.');
     const values = [account.name, account.email, account.phone, account.role, account.therapyType];
     let passwordSql = '';
     if (account.password) {

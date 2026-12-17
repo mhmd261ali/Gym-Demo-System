@@ -2,7 +2,7 @@ const express = require('express');
 
 const { pool } = require('../db');
 const { requireAuth } = require('../auth');
-const { THERAPIES } = require('../care');
+const { THERAPIES, participantScope } = require('../care');
 const { asyncHandler, fail } = require('../http');
 
 const router = express.Router();
@@ -38,6 +38,23 @@ router.get(
     const { from, to } = monthBounds(month);
     const range = [from, to];
     const priced = monthInstants(month);
+    const scope = await participantScope(req.user);
+    const owned = (params, column) => {
+      if (scope.mode === 'all') return '';
+      if (scope.mode !== 'coach') return ' AND FALSE';
+      params.push(scope.coachId);
+      return ` AND ${column} = $${params.length}`;
+    };
+    const sessionParams = [...range];
+    const sessionOwned = owned(sessionParams, 'p.doctor_id');
+    const incomeParams = [...range];
+    const incomeOwned = owned(incomeParams, 'p.doctor_id');
+    const trainerParams = [...range];
+    const trainerOwned = owned(trainerParams, 'u.id');
+    const memberParams = [...range];
+    const memberOwned = owned(memberParams, 'p.doctor_id');
+    const statusParams = [...range];
+    const statusOwned = owned(statusParams, 'p.doctor_id');
 
     const [therapyResult, incomeResult, outcomeResult, paymentResult, therapistResult, patientResult, cancelledResult] = await Promise.all([
       pool.query(
@@ -52,9 +69,10 @@ router.get(
         WHERE r.status <> 'cancelled'
           AND r.scheduled_date >= $1::date
           AND r.scheduled_date <= $2::date
+          ${sessionOwned}
         GROUP BY 1
         `,
-        range,
+        sessionParams,
       ),
       pool.query(
         `
@@ -66,9 +84,10 @@ router.get(
           AND r.amount_paid IS NOT NULL
           AND r.scheduled_date >= $1::date
           AND r.scheduled_date <= $2::date
+          ${incomeOwned}
         GROUP BY 1
         `,
-        range,
+        incomeParams,
       ),
       pool.query(
         `
@@ -96,10 +115,11 @@ router.get(
           AND r.scheduled_date >= $1::date
           AND r.scheduled_date <= $2::date
         WHERE u.therapy_type IS NOT NULL
+          ${trainerOwned}
         GROUP BY u.id
         ORDER BY sessions DESC, u.name
         `,
-        range,
+        trainerParams,
       ),
       pool.query(
         `
@@ -112,22 +132,26 @@ router.get(
         LEFT JOIN reservations r ON r.patient_id = p.id
           AND r.scheduled_date >= $1::date
           AND r.scheduled_date <= $2::date
+        WHERE TRUE
+          ${memberOwned}
         GROUP BY p.id
         ORDER BY sessions DESC, p.full_name
         `,
-        range,
+        memberParams,
       ),
       pool.query(
         `
         SELECT
-          COUNT(*) FILTER (WHERE status = 'completed')::int AS completed,
-          COUNT(*) FILTER (WHERE status = 'scheduled')::int AS scheduled,
-          COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled
-        FROM reservations
-        WHERE scheduled_date >= $1::date
-          AND scheduled_date <= $2::date
+          COUNT(*) FILTER (WHERE r.status = 'completed')::int AS completed,
+          COUNT(*) FILTER (WHERE r.status = 'scheduled')::int AS scheduled,
+          COUNT(*) FILTER (WHERE r.status = 'cancelled')::int AS cancelled
+        FROM reservations r
+        JOIN patients p ON p.id = r.patient_id
+        WHERE r.scheduled_date >= $1::date
+          AND r.scheduled_date <= $2::date
+          ${statusOwned}
         `,
-        range,
+        statusParams,
       ),
     ]);
 

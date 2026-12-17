@@ -19,12 +19,24 @@ export const STATUS: Record<VisitStatus, { label: string; bg: string; fg: string
 };
 
 export const THERAPY_TONE: Record<string, { label: string; bg: string; fg: string; line: string; mark: string }> = {
-  'Occupational therapy': { label: 'Occupational', bg: '#e9f7f6', fg: '#0f5c5e', line: '#9adcdc', mark: '#4BBBBC' },
-  'Speech therapy': { label: 'Speech', bg: '#fff5e8', fg: '#8a4e12', line: '#f0cba0', mark: '#e09a45' },
-  'Physiotherapy': { label: 'Physiotherapy', bg: '#eaf6ee', fg: '#1b6b40', line: '#a3d4b4', mark: '#3d9a62' },
+  Normal: { label: 'Normal', bg: '#e7f3f4', fg: '#125e60', line: '#b7dede', mark: '#4BBBBC' },
+  'Private coaching': { label: 'Private coaching', bg: '#e9f7f6', fg: '#0f5c5e', line: '#9adcdc', mark: '#146e70' },
+  'Muay Thai': { label: 'Muay Thai', bg: '#fff5e8', fg: '#8a4e12', line: '#f0cba0', mark: '#e09a45' },
+  Boxing: { label: 'Boxing', bg: '#fdecec', fg: '#9b3b36', line: '#f0b4b0', mark: '#c4544e' },
+  Karate: { label: 'Karate', bg: '#eaf6ee', fg: '#1b6b40', line: '#a3d4b4', mark: '#3d9a62' },
+};
+
+export const CLASS_TONE: Record<string, { label: string; bg: string; fg: string; line: string; mark: string }> = {
+  Yoga: { label: 'Yoga', bg: '#eaf6ee', fg: '#1b6b40', line: '#a3d4b4', mark: '#3d9a62' },
+  Aerobics: { label: 'Aerobics', bg: '#fff5e8', fg: '#8a4e12', line: '#f0cba0', mark: '#e09a45' },
+  Zumba: { label: 'Zumba', bg: '#fdecef', fg: '#9b3b56', line: '#f0b4c4', mark: '#d45d7a' },
 };
 
 export const THERAPY_FALLBACK = { label: 'Unassigned', bg: '#f3f4f8', fg: '#4a4e6a', line: '#cfd2de', mark: '#8b90b0' };
+
+export function classTone(name?: string | null) {
+  return (name && CLASS_TONE[name]) || THERAPY_FALLBACK;
+}
 
 export function therapyTone(therapy?: string | null) {
   return (therapy && THERAPY_TONE[therapy]) || THERAPY_FALLBACK;

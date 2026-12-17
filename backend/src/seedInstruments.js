@@ -3,18 +3,18 @@ const path = require('path');
 const zlib = require('zlib');
 
 const ITEMS = [
-  ['Occupational therapy', 'Weighted vest', 'Gives steady pressure so a child can sit and work.', [75, 187, 188]],
-  ['Occupational therapy', 'Therapy putty', 'Builds hand strength, pinch, and finger isolation.', [15, 92, 94]],
-  ['Occupational therapy', 'Sensory brush', 'Deep pressure before a session to help regulation.', [154, 220, 220]],
-  ['Occupational therapy', 'Pegboard', 'Fine motor control and grading of force.', [212, 241, 240]],
-  ['Speech therapy', 'Picture cards', 'Naming, describing, and building sentences.', [224, 154, 69]],
-  ['Speech therapy', 'Oral motor kit', 'Lip, jaw, and tongue exercises.', [138, 78, 18]],
-  ['Speech therapy', 'Articulation mirror', 'Lets the patient see how sounds are made.', [240, 203, 160]],
-  ['Speech therapy', 'Story sequence cards', 'Practice narrative order and retelling.', [255, 228, 196]],
-  ['Physiotherapy', 'Gait belt', 'Safe support during standing and walking.', [61, 154, 98]],
-  ['Physiotherapy', 'Resistance bands', 'Strength and stretch work for limbs and core.', [27, 107, 64]],
-  ['Physiotherapy', 'Balance pad', 'Stability, ankle control, and proprioception.', [163, 212, 180]],
-  ['Physiotherapy', 'Therapy ball', 'Core work, sitting balance, and weight shift.', [212, 240, 220]],
+  ['Normal', 'Dumbbell set', 'Free-weight strength work.', 480, [75, 187, 188]],
+  ['Private coaching', 'Adjustable bench', 'Presses, rows, and step-ups.', 320, [15, 92, 94]],
+  ['Private coaching', 'Kettlebell', 'Swings, squats, and carries.', 90, [154, 220, 220]],
+  ['Private coaching', 'Cable machine', 'Pulldowns, pushes, and rotations.', 1400, [212, 241, 240]],
+  ['Normal', 'Rowing machine', 'Full-body conditioning intervals.', 980, [224, 154, 69]],
+  ['Normal', 'Stationary bike', 'Cardio and sprint intervals.', 760, [138, 78, 18]],
+  ['Muay Thai', 'Battle ropes', 'Power and conditioning finishers.', 140, [240, 203, 160]],
+  ['Boxing', 'Plyo box', 'Jumps and step-ups in class.', 180, [255, 228, 196]],
+  ['Karate', 'Yoga mat', 'Floor work for every class.', 40, [61, 154, 98]],
+  ['Karate', 'Yoga blocks', 'Support in standing and seated poses.', 24, [27, 107, 64]],
+  ['Karate', 'Strap', 'Reach and stretch assistance.', 16, [163, 212, 180]],
+  ['Karate', 'Bolster', 'Restorative poses and support.', 48, [212, 240, 220]],
 ];
 
 function crc32(buf) {
@@ -66,17 +66,17 @@ function solidPng(size, [r, g, b]) {
 
 async function seedInstruments(query, adminId, uploadsDir) {
   fs.mkdirSync(uploadsDir, { recursive: true });
-  for (const [therapyType, name, usedFor, color] of ITEMS) {
+  for (const [therapyType, name, usedFor, price, color] of ITEMS) {
     const found = await query('SELECT id FROM instruments WHERE therapy_type = $1 AND name = $2', [therapyType, name]);
     if (found.rows[0]) continue;
     const storedName = `seed-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
     fs.writeFileSync(path.join(uploadsDir, storedName), solidPng(192, color));
     await query(
       `
-      INSERT INTO instruments (therapy_type, name, used_for, file_name, stored_name, mime_type, added_by)
-      VALUES ($1, $2, $3, $4, $5, 'image/png', $6)
+      INSERT INTO instruments (therapy_type, name, used_for, price, file_name, stored_name, mime_type, added_by)
+      VALUES ($1, $2, $3, $4, $5, $6, 'image/png', $7)
       `,
-      [therapyType, name, usedFor, `${name}.png`, storedName, adminId],
+      [therapyType, name, usedFor, price, `${name}.png`, storedName, adminId],
     );
   }
 }

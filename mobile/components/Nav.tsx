@@ -3,21 +3,17 @@ import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 
 import { LanguageSwitch, useI18n } from '../lib/i18n';
-import { canManageSettings, canManageStaff, canSeeIncome } from '../lib/permissions';
+import { canManageSettings, canManageStaff, canSeeIncome, canSeeMemberIncome } from '../lib/permissions';
 import type { User } from '../lib/types';
 import { font } from './ui';
 
 const ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
-  { href: '/bookings', label: 'Bookings', icon: 'bookings' },
+  { href: '/bookings', label: 'Classes', icon: 'bookings' },
   { href: '/pending', label: 'Pending', icon: 'pending' },
-  { href: '/reserve', label: 'Book', icon: 'book' },
-  { href: '/self-book', label: 'Self book', icon: 'selfbook' },
   { href: '/calendar', label: 'Month', icon: 'month' },
-  { href: '/patients', label: 'Patients', icon: 'patients' },
-  { href: '/documents', label: 'Documents', icon: 'documents' },
-  { href: '/instruments', label: 'Instruments', icon: 'instruments' },
-  { href: '/services', label: 'Available services', icon: 'services' },
+  { href: '/patients', label: 'Members', icon: 'patients' },
+  { href: '/instruments', label: 'Equipment', icon: 'instruments' },
 ] as const;
 
 type NavIconName = (typeof ITEMS)[number]['icon'] | 'staff' | 'income' | 'outcome' | 'settings';
@@ -31,10 +27,8 @@ export function SideNav({ user, pendingCount, sessionNow, insetTop, insetBottom,
   const router = useRouter();
   const { t, rtl } = useI18n();
   const extras: { href: string; label: string; icon: NavIconName }[] = [];
-  if (canSeeIncome(user.role)) {
-    extras.push({ href: '/income', label: 'Income', icon: 'income' });
-    extras.push({ href: '/outcome', label: 'Expenses', icon: 'outcome' });
-  }
+  if (canSeeMemberIncome(user)) extras.push({ href: '/income', label: 'Income', icon: 'income' });
+  if (canSeeIncome(user.role)) extras.push({ href: '/outcome', label: 'Expenses', icon: 'outcome' });
   if (canManageStaff(user.role)) extras.push({ href: '/staff', label: 'Staff', icon: 'staff' });
   if (canManageSettings(user.role)) extras.push({ href: '/settings', label: 'Settings', icon: 'settings' });
   const items = [...ITEMS, ...extras];
@@ -48,10 +42,10 @@ export function SideNav({ user, pendingCount, sessionNow, insetTop, insetBottom,
         {brand ? (
           <>
             <Text style={font.display} className="text-3xl text-card">
-              {t('Sekretariat')}
+              {t('Halden')}
             </Text>
             <Text style={font.sans} className="mb-8 mt-1 text-sm text-sand">
-              {t('Clinic desk')}
+              {t('Gym desk')}
             </Text>
           </>
         ) : null}
@@ -131,7 +125,7 @@ export function MobileHeader({ user, open, onToggle }: { user: User; open: boole
     <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
       <View className="me-3 flex-1">
         <Text style={[font.display, brandAlign]} className="text-2xl text-ink">
-          {t('Sekretariat')}
+          {t('Halden')}
         </Text>
         <Text style={[font.sans, brandAlign]} className="text-xs text-mute" numberOfLines={1}>
           {user.name}
@@ -166,7 +160,7 @@ function LiveDot({ compact = false }: { compact?: boolean }) {
   return (
     <Animated.View
       pointerEvents="none"
-      accessibilityLabel={t('A session is on now')}
+      accessibilityLabel={t('A class is on now')}
       style={{
         opacity,
         marginStart: compact ? 4 : 'auto',

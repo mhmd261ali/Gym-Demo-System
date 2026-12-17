@@ -43,14 +43,18 @@ export function weekdayLabels() {
 
 export const DURATIONS = [15, 20, 30, 45, 60, 90, 120, 150, 180];
 
-export const PATIENT_TYPES = ['Occupational therapy', 'Speech therapy', 'Physiotherapy'];
+export const PATIENT_TYPES = ['Normal', 'Private coaching', 'Muay Thai', 'Boxing', 'Karate'];
 
 export const GENDERS = ['Male', 'Female'] as const;
 
-export const PAYER_TYPES = ['Private', 'Company', 'Islamic'] as const;
+export const PAYER_TYPES = ['Monthly', 'Corporate', 'Class pack'] as const;
 
 export function hasSessionQuota(type?: string | null) {
-  return type === 'Company' || type === 'Islamic';
+  return type === 'Corporate' || type === 'Class pack';
+}
+
+export function membershipOf(value?: string | null): (typeof PAYER_TYPES)[number] {
+  return value === 'Corporate' || value === 'Class pack' ? value : 'Monthly';
 }
 
 export function remainingSessions(allotted?: number | null, used?: number | null) {

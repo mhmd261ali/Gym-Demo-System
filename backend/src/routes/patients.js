@@ -5,7 +5,7 @@ const express = require('express');
 const { pool } = require('../db');
 const { requireAuth, requireRole } = require('../auth');
 const { asyncHandler, fail, isDate, text, localToday, wholeNumber } = require('../http');
-const { THERAPY_SET, doctorFor } = require('../care');
+const { THERAPY_SET, doctorFor, participantScope } = require('../care');
 const { uploadsDir } = require('../paths');
 const { REPORT_PREFIX, writePatientReport } = require('../reports');
 
@@ -23,7 +23,7 @@ const patientColumns = `
   p.therapy_type AS "therapyType",
   p.doctor_id AS "doctorId",
   (SELECT u.name FROM users u WHERE u.id = p.doctor_id) AS "doctorName",
-  COALESCE(p.patient_type, 'Private') AS "patientType",
+  COALESCE(p.patient_type, 'Monthly') AS "patientType",
   p.sessions_allotted AS "sessionsAllotted",
   (
     SELECT COUNT(*)::int
@@ -34,14 +34,14 @@ const patientColumns = `
 `;
 
 function allottedSessions(patientType, value) {
-  if (patientType !== 'Company' && patientType !== 'Islamic') return null;
+  if (patientType !== 'Corporate' && patientType !== 'Class pack') return null;
   return wholeNumber(value, 'Number of sessions');
 }
 
 function careInput(body) {
   const therapyType = text(body.therapyType, 80, 'Therapy');
   if (therapyType && !THERAPY_SET.has(therapyType)) {
-    throw fail(400, 'Choose a therapy type.');
+    throw fail(400, 'Choose a type.');
   }
   return { therapyType, doctorId: body.doctorId };
 }
@@ -49,10 +49,10 @@ function careInput(body) {
 function patientInput(body, { requireName }) {
   const fullName = text(body.fullName, 120, 'Name');
   if (requireName && !fullName) {
-    throw fail(400, 'Enter the patient name.');
+    throw fail(400, 'Enter the member name.');
   }
   if (fullName && fullName.length < 2) {
-    throw fail(400, 'Enter the patient name.');
+    throw fail(400, 'Enter the member name.');
   }
   const dateOfBirth = text(body.dateOfBirth, 10, 'Date of birth');
   if (dateOfBirth && !isDate(dateOfBirth)) {
@@ -65,9 +65,9 @@ function patientInput(body, { requireName }) {
   if (gender && gender !== 'Male' && gender !== 'Female') {
     throw fail(400, 'Choose male or female.');
   }
-  const patientType = text(body.patientType, 40, 'Patient type') || 'Private';
-  if (!['Private', 'Company', 'Islamic'].includes(patientType)) {
-    throw fail(400, 'Choose private, company, or islamic.');
+  const patientType = text(body.patientType, 40, 'Membership') || 'Monthly';
+  if (!['Monthly', 'Corporate', 'Class pack'].includes(patientType)) {
+    throw fail(400, 'Choose a membership.');
   }
   return {
     fullName,
@@ -88,6 +88,9 @@ router.get(
     const term = String(req.query.q || '').trim();
     const pattern = term ? `%${term}%` : null;
     const today = isDate(req.query.today) ? req.query.today : null;
+    const scope = await participantScope(req.user);
+    const params = [pattern, today];
+    const owned = scope.mode === 'coach' ? ` AND p.doctor_id = $${params.push(scope.coachId)}` : scope.mode === 'none' ? ' AND FALSE' : '';
     const { rows } = await pool.query(
       `
       SELECT
@@ -115,10 +118,11 @@ router.get(
         LIMIT 1
       ) nv ON true
       WHERE ($1::text IS NULL OR p.full_name ILIKE $1 OR COALESCE(p.phone, '') ILIKE $1)
+        ${owned}
       ORDER BY p.full_name
       LIMIT 200
       `,
-      [pattern, today],
+      params,
     );
     res.json({ patients: rows });
   }),
@@ -129,10 +133,10 @@ router.post(
   requireRole('admin', 'sub-admin'),
   asyncHandler(async (req, res) => {
     const patientId = Number(req.params.id);
-    if (!Number.isInteger(patientId)) throw fail(400, 'Unknown patient.');
+    if (!Number.isInteger(patientId)) throw fail(400, 'Unknown member.');
     const found = await pool.query(`SELECT ${patientColumns} FROM patients p WHERE p.id = $1`, [patientId]);
     const patient = found.rows[0];
-    if (!patient) throw fail(404, 'Patient not found.');
+    if (!patient) throw fail(404, 'Member not found.');
     const [visits, documents] = await Promise.all([
       pool.query(
         `
@@ -179,7 +183,7 @@ router.post(
       `,
       [
         title,
-        'Generated from this patient’s chart, sessions, and documents. Review before clinical use.',
+        'Generated from this member’s record and sessions.',
         patientId,
         `${title}.txt`,
         storedName,
@@ -197,7 +201,11 @@ router.get(
       `SELECT ${patientColumns} FROM patients p WHERE p.id = $1`,
       [req.params.id],
     );
-    if (!rows[0]) throw fail(404, 'Patient not found.');
+    if (!rows[0]) throw fail(404, 'Member not found.');
+    const scope = await participantScope(req.user);
+    if (scope.mode === 'none' || (scope.mode === 'coach' && Number(rows[0].doctorId) !== scope.coachId)) {
+      throw fail(404, 'Member not found.');
+    }
     res.json({ patient: rows[0] });
   }),
 );
@@ -206,6 +214,9 @@ router.post(
   '/',
   asyncHandler(async (req, res) => {
     const input = patientInput(req.body, { requireName: true });
+    const scope = await participantScope(req.user);
+    if (scope.mode === 'none') throw fail(403, 'Your role cannot do that.');
+    if (scope.mode === 'coach') input.doctorId = scope.coachId;
     const doctor = await doctorFor(input.doctorId, input.therapyType);
     const { rows } = await pool.query(
       `
@@ -240,15 +251,20 @@ router.patch(
   '/:id',
   asyncHandler(async (req, res) => {
     const existing = await pool.query(
-      'SELECT id, patient_type AS "patientType", sessions_allotted AS "sessionsAllotted" FROM patients WHERE id = $1',
+      'SELECT id, doctor_id AS "doctorId", patient_type AS "patientType", sessions_allotted AS "sessionsAllotted" FROM patients WHERE id = $1',
       [req.params.id],
     );
-    if (!existing.rows[0]) throw fail(404, 'Patient not found.');
+    if (!existing.rows[0]) throw fail(404, 'Member not found.');
+    const scope = await participantScope(req.user);
+    if (scope.mode === 'none' || (scope.mode === 'coach' && Number(existing.rows[0].doctorId) !== scope.coachId)) {
+      throw fail(404, 'Member not found.');
+    }
     const care = careInput(req.body);
+    if (scope.mode === 'coach') care.doctorId = scope.coachId;
     const doctor = await doctorFor(care.doctorId, care.therapyType);
     const desk = req.user.role === 'admin' || req.user.role === 'sub-admin';
     if (!desk) {
-      const currentType = existing.rows[0].patientType || 'Private';
+      const currentType = existing.rows[0].patientType || 'Monthly';
       const allotted =
         req.body.sessionsAllotted == null || req.body.sessionsAllotted === ''
           ? existing.rows[0].sessionsAllotted
@@ -296,7 +312,7 @@ router.delete(
   requireRole('admin'),
   asyncHandler(async (req, res) => {
     const { rowCount } = await pool.query('DELETE FROM patients WHERE id = $1', [req.params.id]);
-    if (!rowCount) throw fail(404, 'Patient not found.');
+    if (!rowCount) throw fail(404, 'Member not found.');
     res.json({ ok: true });
   }),
 );

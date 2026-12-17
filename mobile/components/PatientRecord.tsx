@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { addMinutes, ageFrom, DURATIONS, formatLong, PATIENT_TYPES, PAYER_TYPES, START_TIMES, hasSessionQuota, latinRun, remainingSessions, todayISO } from '../lib/format';
+import { addMinutes, ageFrom, DURATIONS, formatLong, PATIENT_TYPES, PAYER_TYPES, START_TIMES, hasSessionQuota, latinRun, membershipOf, remainingSessions, todayISO } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { canEdit } from '../lib/permissions';
 import type { Doctor, Patient, Reservation, VisitStatus } from '../lib/types';
@@ -18,7 +18,7 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
   const [patient, setPatient] = useState<Patient | null>(null);
   const [visits, setVisits] = useState<Reservation[]>([]);
   const [notes, setNotes] = useState('');
-  const [patientType, setPatientType] = useState<(typeof PAYER_TYPES)[number]>('Private');
+  const [patientType, setPatientType] = useState<(typeof PAYER_TYPES)[number]>('Monthly');
   const [sessionsAllotted, setSessionsAllotted] = useState<number | null>(null);
   const [therapy, setTherapy] = useState<string | null>(null);
   const [doctorId, setDoctorId] = useState<number | null>(null);
@@ -52,7 +52,7 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
       const left = remainingSessions(person.patient.sessionsAllotted, person.patient.sessionCount);
       setPatient(person.patient);
       setNotes(person.patient.notes ?? '');
-      setPatientType(person.patient.patientType === 'Company' || person.patient.patientType === 'Islamic' ? person.patient.patientType : 'Private');
+      setPatientType(membershipOf(person.patient.patientType));
       setSessionsAllotted(person.patient.sessionsAllotted ?? null);
       setAllottedChoice(left != null ? String(left) : '');
       setTherapy(person.patient.therapyType ?? null);
@@ -66,7 +66,7 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
       setTypeChoice(null);
       setVisits(history.reservations);
     } catch (reasonError) {
-      setError(reasonError instanceof Error ? reasonError.message : 'Could not load this patient.');
+      setError(reasonError instanceof Error ? reasonError.message : 'Could not load this member.');
     } finally {
       setLoading(false);
     }
@@ -87,7 +87,7 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
     if (!patient) return;
     const therapyType = next && 'therapyType' in next ? next.therapyType ?? null : therapy;
     const nextDoctorId = next && 'doctorId' in next ? next.doctorId ?? null : doctorId;
-    const nextType = next && 'patientType' in next ? next.patientType ?? 'Private' : patientType;
+    const nextType = next && 'patientType' in next ? next.patientType ?? 'Monthly' : patientType;
     const nextAllotted =
       next && 'sessionsAllotted' in next
         ? next.sessionsAllotted ?? null
@@ -107,7 +107,7 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
       const left = remainingSessions(result.patient.sessionsAllotted, result.patient.sessionCount);
       setPatient(result.patient);
       setNotes(result.patient.notes ?? '');
-      setPatientType(result.patient.patientType === 'Company' || result.patient.patientType === 'Islamic' ? result.patient.patientType : 'Private');
+      setPatientType(membershipOf(result.patient.patientType));
       setSessionsAllotted(result.patient.sessionsAllotted ?? null);
       setAllottedChoice(left != null ? String(left) : '');
       setTherapy(result.patient.therapyType ?? null);
@@ -169,7 +169,7 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
       return;
     }
     if (therapy && !sessionDoctorId) {
-      setError('Choose the doctor for this therapy.');
+      setError('Choose the trainer for this type.');
       return;
     }
     setError(null);
@@ -215,7 +215,7 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
       {showBack ? (
         <Pressable accessibilityRole="button" onPress={() => router.back()} className="mb-4 self-start">
           <Text style={font.medium} className="text-sm text-moss">
-            {t('Back to patients')}
+            {t('Back to members')}
           </Text>
         </Pressable>
       ) : null}
@@ -230,7 +230,7 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
           <View className="flex-row items-start justify-between">
             <View className="me-3 flex-1">
               <Text style={font.medium} className="text-xs uppercase tracking-widest text-moss">
-                {t('Patient')}
+                {t('Member')}
               </Text>
               <Text style={[font.display, nameAlign]} className="mt-1 text-4xl text-ink">
                 {patient.fullName}
@@ -248,23 +248,13 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
               ? latinRun([patient.phone, patient.email].filter(Boolean).join(' · '))
               : t('No phone or email')}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push(`/documents/patient/${patientId}`)}
-            className="mt-4 self-start rounded-full bg-pine px-4 py-2"
-          >
-            <Text style={font.medium} className="text-sm text-card">
-              {t('See documents')}
-            </Text>
-          </Pressable>
-
           <View className="mt-5 rounded-2xl border p-4" style={therapySurface(therapy)}>
             <View className="mb-2 flex-row items-center justify-between">
               <Text style={font.medium} className="text-xs uppercase tracking-widest text-moss">
-                {t('Therapy')}
+                {t('Type')}
               </Text>
               {editingCare ? null : (
-                <Pressable accessibilityRole="button" accessibilityLabel="Edit therapy, doctor, and type" onPress={beginCareEdit}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Edit type, trainer, and membership" onPress={beginCareEdit}>
                   <Text style={font.medium} className="text-sm text-moss">
                     {t('Edit')}
                   </Text>
@@ -279,11 +269,11 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
               </View>
             ) : (
               <Text style={font.sans} className="text-base text-ink">
-                {therapy ? t(therapy) : t('No therapy yet.')}
+                {therapy ? t(therapy) : t('No type yet.')}
               </Text>
             )}
             <Text style={font.medium} className="mb-2 mt-4 text-xs uppercase tracking-widest text-moss">
-              {t('Doctor')}
+              {t('Trainer')}
             </Text>
             {editingCare ? (
               <View className="flex-row flex-wrap">
@@ -295,11 +285,11 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
               </View>
             ) : (
               <Text style={[font.sans, nameAlign]} className="text-base text-ink">
-                {doctorName || t('No doctor yet.')}
+                {doctorName || t('No trainer yet.')}
               </Text>
             )}
             <Text style={font.medium} className="mb-2 mt-4 text-xs uppercase tracking-widest text-moss">
-              {t('Patient type')}
+              {t('Membership')}
             </Text>
             {editingCare ? (
               <View>
@@ -355,7 +345,7 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
 
           <View className="mt-5 rounded-2xl border border-line bg-card p-4">
             <Text style={font.medium} className="mb-2 text-xs uppercase tracking-widest text-moss">
-              {t('Case notes')}
+              {t('Training notes')}
             </Text>
             {editable ? (
               <>
@@ -363,13 +353,13 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
                   value={notes}
                   onChangeText={setNotes}
                   multiline
-                  placeholder="The case, and what the patient is suffering from"
+                  placeholder="Goals, limits, and anything the floor should know"
                 />
                 {notesChanged ? <Button label="Save notes" onPress={() => void saveRecord()} /> : null}
               </>
             ) : (
               <Text style={font.sans} className="text-base leading-6 text-ink">
-                {patient.notes || t('No chart notes yet.')}
+                {patient.notes || t('No training notes yet.')}
               </Text>
             )}
           </View>
@@ -411,7 +401,7 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
               {therapy ? (
                 <>
                   <Text style={font.medium} className="mb-2 text-xs uppercase tracking-widest text-moss">
-                    {t('Doctor')}
+                    {t('Trainer')}
                   </Text>
                   <View className="flex-row flex-wrap">
                     {doctors
@@ -428,7 +418,7 @@ export function PatientRecord({ patientId, showBack }: { patientId: number; show
                   </View>
                 </>
               ) : null}
-              <Field label="Reason" value={reason} onChangeText={setReason} placeholder="Follow-up, review, intake" />
+              <Field label="Session" value={reason} onChangeText={setReason} placeholder="Strength, flow, conditioning" />
               <Field label="Session note" value={sessionNotes} onChangeText={setSessionNotes} multiline placeholder="What was covered" />
               {editable ? (
                 <View className="flex-row flex-wrap">

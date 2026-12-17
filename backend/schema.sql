@@ -1,4 +1,4 @@
-DROP TABLE IF EXISTS outcome_payments, instruments, documents, reservations, patients, therapies, users;
+DROP TABLE IF EXISTS classes, outcome_payments, instruments, documents, reservations, patients, therapies, users;
 
 CREATE TABLE users (
   id SERIAL PRIMARY KEY,
@@ -23,7 +23,7 @@ CREATE TABLE patients (
   doctor TEXT,
   doctors TEXT[] NOT NULL DEFAULT '{}',
   doctor_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
-  patient_type TEXT NOT NULL DEFAULT 'Private' CHECK (patient_type IN ('Private', 'Company', 'Islamic')),
+  patient_type TEXT NOT NULL DEFAULT 'Monthly' CHECK (patient_type IN ('Monthly', 'Corporate', 'Class pack')),
   sessions_allotted INTEGER CHECK (sessions_allotted IS NULL OR sessions_allotted >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -72,7 +72,20 @@ CREATE TABLE instruments (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE classes (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  trainer_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  scheduled_date DATE NOT NULL,
+  start_time TIME NOT NULL,
+  end_time TIME NOT NULL,
+  created_by INTEGER REFERENCES users (id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (end_time > start_time)
+);
+
 CREATE INDEX reservations_date_idx ON reservations (scheduled_date, start_time);
+CREATE INDEX classes_date_idx ON classes (scheduled_date, start_time);
 CREATE INDEX reservations_patient_idx ON reservations (patient_id, scheduled_date);
 CREATE INDEX patients_name_idx ON patients (full_name);
 CREATE INDEX documents_name_idx ON documents (name);

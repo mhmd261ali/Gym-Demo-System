@@ -321,7 +321,7 @@ export default function OutcomeScreen() {
             label="What was paid"
             value={label}
             onChangeText={setLabel}
-            placeholder={category === 'rent' ? 'Clinic rent' : 'Electricity'}
+            placeholder={category === 'rent' ? 'Gym rent' : 'Electricity'}
           />
         )}
         <Field label="Amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" />
@@ -335,7 +335,7 @@ export default function OutcomeScreen() {
           </Text>
           {section.key === 'equipment' ? (
             <Text style={font.sans} className="mb-3 text-sm text-mute">
-              {t('These prices are saved on Instruments for this month.')}
+              {t('These prices are saved on Equipment for this month.')}
             </Text>
           ) : null}
           {section.items.length === 0 ? (
@@ -361,7 +361,7 @@ export default function OutcomeScreen() {
                 {section.key === 'equipment' ? (
                   <Pressable accessibilityRole="button" onPress={() => router.push('/instruments')} className="ms-4">
                     <Text style={font.medium} className="text-sm text-moss">
-                      {t('Instruments')}
+                      {t('Equipment')}
                     </Text>
                   </Pressable>
                 ) : (

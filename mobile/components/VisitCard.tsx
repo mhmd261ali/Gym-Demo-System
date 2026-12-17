@@ -55,7 +55,7 @@ export function VisitCard({
       const result = await api.updateReservation(visit.id, patch);
       onChanged(result.reservation);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not update the visit.');
+      setError(reason instanceof Error ? reason.message : 'Could not update the session.');
     } finally {
       setBusy(false);
     }
@@ -147,7 +147,7 @@ export function VisitCard({
             keyboardType="decimal-pad"
             style={nameAlign ?? undefined}
           />
-          <Field label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="What happened in the visit" />
+          <Field label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="What the session covered" />
           {!pending && visitChanged ? (
             <Button
               label={busy ? 'Saving…' : 'Save'}
@@ -179,7 +179,7 @@ export function VisitCard({
         </View>
       ) : pending && visit.status !== 'completed' && visit.status !== 'cancelled' ? (
         <View className="mt-4">
-          <Field label="Session note" value={notes} onChangeText={setNotes} multiline placeholder="What happened in the visit" />
+          <Field label="Session note" value={notes} onChangeText={setNotes} multiline placeholder="What the session covered" />
           <Button
             label={busy ? 'Submitting…' : 'Submit'}
             disabled={busy}
@@ -188,7 +188,7 @@ export function VisitCard({
         </View>
       ) : null}
       <View className="mt-4">
-        <Button label="View patient" tone="pine" onPress={() => router.push(`/patients/${visit.patientId}`)} />
+        <Button label="View member" tone="pine" onPress={() => router.push(`/patients/${visit.patientId}`)} />
       </View>
     </View>
   );

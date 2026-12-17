@@ -3,8 +3,16 @@ import { Pressable, Text, View } from 'react-native';
 
 import { formatClock, latinRun, minutesOf } from '../lib/format';
 import { useI18n } from '../lib/i18n';
-import type { Reservation } from '../lib/types';
-import { font, therapyTone } from './ui';
+import { font, classTone } from './ui';
+
+export type TimelineBlock = {
+  id: number;
+  startTime: string;
+  endTime: string;
+  title: string;
+  detail?: string | null;
+  tone?: string | null;
+};
 
 const OPEN = 7 * 60;
 const CLOSE = 19 * 60;
@@ -19,13 +27,13 @@ function clockLabel(minute: number) {
   return formatClock(`${String(hour).padStart(2, '0')}:00`);
 }
 
-type Placed = Reservation & { col: number; cols: number };
+type Placed = TimelineBlock & { col: number; cols: number };
 
-function overlaps(left: Reservation, right: Reservation) {
+function overlaps(left: TimelineBlock, right: TimelineBlock) {
   return minutesOf(left.startTime) < minutesOf(right.endTime) && minutesOf(right.startTime) < minutesOf(left.endTime);
 }
 
-function place(items: Reservation[]): Placed[] {
+function place(items: TimelineBlock[]): Placed[] {
   const sorted = [...items].sort(
     (left, right) => minutesOf(left.startTime) - minutesOf(right.startTime) || minutesOf(left.endTime) - minutesOf(right.endTime),
   );
@@ -59,15 +67,15 @@ function place(items: Reservation[]): Placed[] {
 }
 
 export function Timeline({
-  visits,
+  blocks,
   selectedId,
   isToday,
   onSelect,
 }: {
-  visits: Reservation[];
+  blocks: TimelineBlock[];
   selectedId: number | null;
   isToday: boolean;
-  onSelect: (visit: Reservation) => void;
+  onSelect: (block: TimelineBlock) => void;
 }) {
   const { t, nameAlign } = useI18n();
   const started = useRef(false);
@@ -75,12 +83,12 @@ export function Timeline({
   const [offset, setOffset] = useState(0);
   const now = new Date();
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const starts = visits.map((visit) => minutesOf(visit.startTime));
-  const ends = visits.map((visit) => minutesOf(visit.endTime));
+  const starts = blocks.map((block) => minutesOf(block.startTime));
+  const ends = blocks.map((block) => minutesOf(block.endTime));
   const dayStart = Math.min(OPEN, ...starts, isToday ? nowMinutes : OPEN);
   const dayEnd = Math.max(CLOSE, ...ends, isToday ? nowMinutes : CLOSE);
   const width = (dayEnd - dayStart) * PX + LABEL_PAD;
-  const placed = place(visits);
+  const placed = place(blocks);
   const usedLanes = placed.reduce((max, visit) => Math.max(max, visit.col + 1), 1);
   const lanes = Math.max(usedLanes, STACK);
   const height = lanes * LANE + 12;
@@ -138,42 +146,41 @@ export function Timeline({
                     className="bg-line"
                   />
                 ))}
-                {placed.map((visit) => {
-                  const tone = therapyTone(visit.therapyType);
-                  const left = (minutesOf(visit.startTime) - dayStart) * PX + 4;
-                  const block = Math.max((minutesOf(visit.endTime) - minutesOf(visit.startTime)) * PX - 8, 56);
-                  const selected = visit.id === selectedId;
+                {placed.map((item) => {
+                  const tone = classTone(item.tone);
+                  const left = (minutesOf(item.startTime) - dayStart) * PX + 4;
+                  const width = Math.max((minutesOf(item.endTime) - minutesOf(item.startTime)) * PX - 8, 56);
+                  const selected = item.id === selectedId;
                   return (
                     <Pressable
-                      key={visit.id}
+                      key={item.id}
                       accessibilityRole="button"
-                      onPress={() => onSelect(visit)}
+                      onPress={() => onSelect(item)}
                       style={{
                         position: 'absolute',
                         left,
-                        width: block,
-                        top: visit.col * LANE + 8,
+                        width,
+                        top: item.col * LANE + 8,
                         height: LANE - 8,
                         backgroundColor: tone.bg,
                         borderTopColor: tone.line,
                         borderTopWidth: 4,
                         borderWidth: selected ? 2 : 0,
                         borderColor: '#0f5c5e',
-                        opacity: visit.status === 'cancelled' ? 0.6 : 1,
                         paddingHorizontal: 8,
                         paddingTop: 8,
                       }}
                       className="overflow-hidden rounded-lg"
                     >
                       <Text style={[font.medium, { color: tone.fg, fontVariant: ['tabular-nums'] }]} className="text-xs" numberOfLines={1}>
-                        {latinRun(`${visit.startTime}–${visit.endTime}`)}
+                        {latinRun(`${item.startTime}–${item.endTime}`)}
                       </Text>
                       <Text style={[font.semibold, nameAlign, { color: tone.fg }]} className="text-sm" numberOfLines={1}>
-                        {visit.patientName}
+                        {t(item.title)}
                       </Text>
-                      {block > 108 && visit.reason ? (
-                        <Text style={[font.sans, { color: tone.fg }]} className="text-xs" numberOfLines={1}>
-                          {visit.reason}
+                      {width > 108 && item.detail ? (
+                        <Text style={[font.sans, nameAlign, { color: tone.fg }]} className="text-xs" numberOfLines={1}>
+                          {item.detail}
                         </Text>
                       ) : null}
                     </Pressable>

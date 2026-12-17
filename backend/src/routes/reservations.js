@@ -3,7 +3,7 @@ const express = require('express');
 const { pool } = require('../db');
 const { requireAuth, requireRole } = require('../auth');
 const { asyncHandler, fail, isDate, isTime, minutes, money, text } = require('../http');
-const { therapyOf, doctorFor } = require('../care');
+const { therapyOf, doctorFor, participantScope } = require('../care');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -24,12 +24,12 @@ const reservationSelect = `
     r.doctor_id AS "doctorId",
     doc.name AS "doctorName",
     u.name AS "createdByName",
-    COALESCE(p.patient_type, 'Private') AS "patientType",
+    COALESCE(p.patient_type, 'Monthly') AS "patientType",
     COALESCE(
       p.therapy_type,
       doc.therapy_type,
       CASE
-        WHEN r.reason IN ('Occupational therapy', 'Speech therapy', 'Physiotherapy') THEN r.reason
+        WHEN r.reason IN ('Normal', 'Private coaching', 'Muay Thai', 'Boxing', 'Karate') THEN r.reason
         ELSE NULL
       END
     ) AS "therapyType"
@@ -100,9 +100,16 @@ router.get(
     }
     if (req.query.patientId) {
       const patientId = Number(req.query.patientId);
-      if (!Number.isInteger(patientId)) throw fail(400, 'Unknown patient.');
+      if (!Number.isInteger(patientId)) throw fail(400, 'Unknown member.');
       params.push(patientId);
       clauses.push(`r.patient_id = $${params.length}`);
+    }
+    const scope = await participantScope(req.user);
+    if (scope.mode === 'coach') {
+      params.push(scope.coachId);
+      clauses.push(`p.doctor_id = $${params.length}`);
+    } else if (scope.mode === 'none') {
+      clauses.push('FALSE');
     }
     const pending = req.query.pending === '1';
     if (pending) {
@@ -135,9 +142,12 @@ router.post(
     try {
       await client.query('BEGIN');
       const patientId = Number(req.body.patientId);
-      if (!Number.isInteger(patientId)) throw fail(400, 'Choose a registered patient.');
-      const found = await client.query('SELECT id, therapy_type FROM patients WHERE id = $1', [patientId]);
-      if (!found.rows[0]) throw fail(404, 'Patient not found.');
+      if (!Number.isInteger(patientId)) throw fail(400, 'Choose a member.');
+      const found = await client.query('SELECT id, therapy_type, doctor_id FROM patients WHERE id = $1', [patientId]);
+      if (!found.rows[0]) throw fail(404, 'Member not found.');
+      const scope = await participantScope(req.user);
+      if (scope.mode === 'none') throw fail(403, 'Your role cannot do that.');
+      if (scope.mode === 'coach' && Number(found.rows[0].doctor_id) !== scope.coachId) throw fail(404, 'Member not found.');
       if (req.body.openSlot) {
         const startMinutes = minutes(schedule.startTime);
         const endMinutes = minutes(schedule.endTime);
@@ -160,7 +170,7 @@ router.post(
       const openSlot = Boolean(req.body.openSlot);
       const therapy = therapyOf(schedule.reason) || therapyOf(found.rows[0].therapy_type);
       const doctor = await doctorFor(req.body.doctorId, therapy);
-      if (therapy && !doctor.doctorId) throw fail(400, 'Choose a doctor for this therapy.');
+      if (therapy && !doctor.doctorId) throw fail(400, 'Choose a trainer for this type.');
 
       const created = await client.query(
         `
@@ -212,6 +222,12 @@ router.patch(
   asyncHandler(async (req, res) => {
     const current = await findReservation(req.params.id);
     if (!current) throw fail(404, 'Visit not found.');
+    const scope = await participantScope(req.user);
+    if (scope.mode === 'none') throw fail(404, 'Visit not found.');
+    if (scope.mode === 'coach') {
+      const owner = await pool.query('SELECT doctor_id FROM patients WHERE id = $1', [current.patientId]);
+      if (Number(owner.rows[0]?.doctor_id) !== scope.coachId) throw fail(404, 'Visit not found.');
+    }
     const submitting = req.user.role === 'user';
     if (submitting) {
       if (req.body.status !== 'completed') throw fail(403, 'Submit the finished session.');

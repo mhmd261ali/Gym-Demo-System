@@ -51,7 +51,7 @@ export default function PendingScreen() {
   return (
     <Screen>
       <PageTitle
-        kicker="Bookings"
+        kicker="Sessions"
         title="Pending"
         detail={loading ? t('Opening finished sessions…') : pending.length ? plural(pending.length, '1 waiting to be submitted', '{n} waiting to be submitted') : t('Nothing is waiting')}
       />

@@ -83,7 +83,7 @@ function AccountFields({
         ))}
       </View>
       <Text style={font.medium} className="mb-2 mt-2 text-xs uppercase tracking-widest text-moss">
-        {t('Therapy')}
+        {t('Type')}
       </Text>
       <View className="flex-row flex-wrap">
         <Chip label="None" active={draft.therapy == null} onPress={() => onChange({ ...draft, therapy: null })} />
@@ -228,7 +228,7 @@ export default function StaffScreen() {
   if (!allowed) {
     return (
       <Screen>
-        <PageTitle kicker="Staff" title="Accounts" detail="Only an admin can add or remove desk accounts." />
+        <PageTitle kicker="Staff" title="Accounts" detail="Only an admin can add or remove staff accounts." />
       </Screen>
     );
   }
@@ -237,7 +237,7 @@ export default function StaffScreen() {
     <Screen>
       <View className="flex-row items-start justify-between">
         <View className="me-4 flex-1">
-          <PageTitle kicker="Staff" title="Desk accounts" detail="Each account has a name, email, password, and phone number." />
+          <PageTitle kicker="Staff" title="Staff accounts" detail="Each account has a name, email, password, and phone number." />
         </View>
         <Pressable accessibilityRole="button" onPress={beginAdd} className="mt-1 rounded-full bg-clay px-3 py-2">
           <Text style={font.medium} className="text-sm text-card">

@@ -155,7 +155,7 @@ export default function InstrumentsScreen() {
       setInstruments(data.instruments);
       setError(null);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not load instruments.');
+      setError(reason instanceof Error ? reason.message : 'Could not load equipment.');
     }
   }, []);
 
@@ -217,15 +217,15 @@ export default function InstrumentsScreen() {
 
   async function submit() {
     if (!formTherapy) {
-      setError('Choose which therapy this instrument belongs to.');
+      setError('Choose which type this equipment belongs to.');
       return;
     }
     if (!name.trim()) {
-      setError('Name the instrument.');
+      setError('Name the equipment.');
       return;
     }
     if (!usedFor.trim()) {
-      setError('Say what the instrument is used for.');
+      setError('Say what the equipment is used for.');
       return;
     }
     if (enteredPrice == null) {
@@ -233,7 +233,7 @@ export default function InstrumentsScreen() {
       return;
     }
     if (!image) {
-      setError('Add a photo of the instrument.');
+      setError('Add a photo of the equipment.');
       return;
     }
     setBusy(true);
@@ -251,30 +251,30 @@ export default function InstrumentsScreen() {
       setMessage(translate('Added {name}.', { name: name.trim() }));
       await load();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not add that instrument.');
+      setError(reason instanceof Error ? reason.message : 'Could not add that equipment.');
     } finally {
       setBusy(false);
     }
   }
 
   async function removeInstrument(item: Instrument) {
-    const ok = await confirmAction('Remove this instrument?', item.name);
+    const ok = await confirmAction('Remove this equipment?', item.name);
     if (!ok) return;
     try {
       await api.deleteInstrument(item.id);
       await load();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not remove that instrument.');
+      setError(reason instanceof Error ? reason.message : 'Could not remove that equipment.');
     }
   }
 
   const form = (
     <View className={wide ? 'ms-8 w-96' : 'mt-6'}>
       <Text style={[font.display, nameAlign]} className="mb-4 text-2xl text-ink">
-        {t('Add an instrument')}
+        {t('Add equipment')}
       </Text>
       <Text style={[font.medium, nameAlign]} className="mb-2 text-xs uppercase tracking-widest text-moss">
-        {t('Therapy')}
+        {t('Type')}
       </Text>
       <View className="flex-row flex-wrap">
         {PATIENT_TYPES.map((item) => (
@@ -283,17 +283,17 @@ export default function InstrumentsScreen() {
       </View>
       {formTherapy ? null : (
         <Text style={[font.sans, nameAlign, { color: '#9b3b36' }]} className="mb-3 text-sm leading-5">
-          {t('Choose a therapy first so this instrument is listed with the right tools.')}
+          {t('Choose a type first so this equipment is listed with the right gear.')}
         </Text>
       )}
-      <Field label="Name" value={name} onChangeText={setName} placeholder="Gait belt" />
+      <Field label="Name" value={name} onChangeText={setName} placeholder="Dumbbell set" />
       <Field label="Price" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="0" />
       <Field
         label="Used for"
         value={usedFor}
         onChangeText={setUsedFor}
         multiline
-        placeholder="What this instrument is used for"
+        placeholder="What this equipment is used for"
       />
       <Pressable accessibilityRole="button" onPress={() => void pickImage()} className="mb-4 rounded-xl border border-dashed border-line bg-card px-3 py-4">
         <Text style={[font.medium, nameAlign]} className="text-sm text-ink">
@@ -303,7 +303,7 @@ export default function InstrumentsScreen() {
       <View className="flex-row">
         <View className="me-3 flex-1">
           <Button
-            label={busy ? 'Adding…' : 'Save instrument'}
+            label={busy ? 'Adding…' : 'Save equipment'}
             disabled={busy || !formTherapy || !name.trim() || !usedFor.trim() || enteredPrice == null || !image}
             onPress={() => void submit()}
           />
@@ -319,12 +319,12 @@ export default function InstrumentsScreen() {
     <Screen>
       <View className="flex-row items-start justify-between">
         <View className="me-4 flex-1">
-          <PageTitle kicker="Clinic" title="Instruments" detail="Each therapy keeps the tools it uses. The price is counted as expenses, apart from visit income." />
+          <PageTitle kicker="Gym" title="Equipment" detail="Each type keeps the gear it uses. The price is counted as expenses, apart from session income." />
         </View>
         {adding ? null : (
           <Pressable accessibilityRole="button" onPress={beginAdd} className="mt-1 rounded-full bg-clay px-3 py-2">
             <Text style={font.medium} className="text-sm text-card">
-              {t('Add an instrument')}
+              {t('Add equipment')}
             </Text>
           </Pressable>
         )}
@@ -334,7 +334,7 @@ export default function InstrumentsScreen() {
       <View className={wide && adding ? 'flex-row items-start' : ''}>
         <View className={wide && adding ? 'flex-1' : ''}>
           <Text style={[font.medium, nameAlign]} className="mb-2 text-xs uppercase tracking-widest text-moss">
-            {t('Therapy')}
+            {t('Type')}
           </Text>
           <View className="mb-4 flex-row flex-wrap">
             <Chip label="All" active={therapy == null} onPress={() => setTherapy(null)} />
@@ -351,7 +351,7 @@ export default function InstrumentsScreen() {
               )}
               {group.items.length === 0 ? (
                 <Text style={[font.sans, nameAlign]} className="text-base text-mute">
-                  {t('No instruments yet.')}
+                  {t('No equipment yet.')}
                 </Text>
               ) : (
                 group.items.map((item) => (

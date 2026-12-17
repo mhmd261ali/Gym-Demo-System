@@ -80,9 +80,9 @@ router.post(
   '/therapies',
   asyncHandler(async (req, res) => {
     const name = text(req.body.name, 80, 'Therapy');
-    if (!name) throw fail(400, 'Name the therapy.');
+    if (!name) throw fail(400, 'Name the program.');
     const existing = await pool.query('SELECT id FROM therapies WHERE lower(name) = lower($1)', [name]);
-    if (existing.rows[0]) throw fail(409, 'That therapy is already on the list.');
+    if (existing.rows[0]) throw fail(409, 'That program is already on the list.');
     const { rows } = await pool.query('INSERT INTO therapies (name) VALUES ($1) RETURNING id, name', [name]);
     res.status(201).json({ therapy: rows[0], therapies: await listTherapies() });
   }),

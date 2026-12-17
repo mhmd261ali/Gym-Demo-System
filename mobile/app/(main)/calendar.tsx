@@ -147,15 +147,10 @@ export default function CalendarScreen() {
       </View>
 
       <View className="mt-6">
-        <View className="mb-3 flex-row items-center justify-between">
+        <View className="mb-3">
           <Text style={font.display} className="text-2xl text-ink">
             {formatDay(selected)}
           </Text>
-          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/reserve', params: { date: selected } })}>
-            <Text style={font.medium} className="text-sm text-moss">
-              {t('Book this day')}
-            </Text>
-          </Pressable>
         </View>
         {selectedVisits.length === 0 ? (
           <Text style={font.sans} className="text-base text-mute">
